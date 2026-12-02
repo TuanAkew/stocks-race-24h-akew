@@ -71,17 +71,25 @@ function ret(t: Track, seq: number, lookback: number): number {
 /** Population stdev of the last up-to-120 one-bar returns, scaled to 60 bars. */
 function vol60(t: Track, seq: number): number {
   const from = Math.max(1, seq - 119);
-  const n = seq - from + 1;
-  if (n < 10) return 0.001 * Math.sqrt(60);
-  let mean = 0;
-  for (let i = from; i <= seq; i++) mean += t.closes[i]! / t.closes[i - 1]! - 1;
-  mean /= n;
-  let sq = 0;
+  const rets: number[] = [];
   for (let i = from; i <= seq; i++) {
-    const d = t.closes[i]! / t.closes[i - 1]! - 1 - mean;
+    const prev = t.closes[i - 1];
+    const now = t.closes[i];
+    // A missing first bar leaves a 0 close in history; skip those returns
+    // instead of dividing by zero and poisoning the entry threshold.
+    if (prev === undefined || now === undefined || prev <= 0 || now <= 0) continue;
+    rets.push(now / prev - 1);
+  }
+  if (rets.length < 10) return 0.001 * Math.sqrt(60);
+  let mean = 0;
+  for (const r of rets) mean += r;
+  mean /= rets.length;
+  let sq = 0;
+  for (const r of rets) {
+    const d = r - mean;
     sq += d * d;
   }
-  return Math.sqrt(sq / n) * Math.sqrt(60);
+  return Math.sqrt(sq / rets.length) * Math.sqrt(60);
 }
 
 const usdToUnits = (usd: number): bigint => BigInt(Math.floor(usd * 1_000_000));
