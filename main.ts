@@ -6,11 +6,14 @@
 //
 //   Entry (checked every 5 bars, at most 2 positions): the 60-bar return must
 //   beat max(35 bps, 0.65 x the symbol's own 60-bar volatility), the return
-//   since up to 240 bars ago must be positive, and EMA60 must sit above
-//   EMA240. Candidates are ranked by 60-bar return. Each position is built
-//   in 4 equal tranches at least 15 bars apart while the signal persists,
-//   up to 49% of equity per symbol (the cap is 50%).
-//   Exit: 60-bar return below -50 bps, EMA60 crossing under EMA240, a 1.8%
+//   since up to 240 bars ago must be positive, and EMA45 must sit above
+//   EMA120. Candidates are ranked by 60-bar return. Each position is built
+//   in 7 equal tranches at least 5 bars apart while the signal persists,
+//   up to 49% of equity per symbol (the cap is 50%). Finer tranches keep
+//   the filled-trade count comfortably above the 20-trade guardrail and
+//   cut pool impact per fill; the faster EMA pair exits a rolled-over
+//   trend sooner than EMA60/240 did on the dev window.
+//   Exit: 60-bar return below -50 bps, EMA45 crossing under EMA120, a 1.8%
 //   trailing stop from the peak close since entry, or price 1.2% under the
 //   position's average cost. A 45-bar cooldown follows every exit.
 //   Maintenance: every 30 bars a fully built position is trimmed or topped
@@ -23,11 +26,11 @@
 import { runBars, type BarsState, type OrderInput } from './vendor/makefun-bars.ts';
 
 const CHECK_EVERY = 5;
-const MIN_HISTORY = 120;
+const MIN_HISTORY = 90;
 const MAX_POSITIONS = 2;
 const TARGET_WEIGHT = 0.49;
-const TRANCHES = 4;
-const TRANCHE_GAP = 15;
+const TRANCHES = 7;
+const TRANCHE_GAP = 5;
 const ENTRY_FLOOR = 0.0035; // 35 bps: about one round trip of costs
 const ENTRY_VOL_K = 0.65;
 const EXIT_RETURN = -0.005;
@@ -104,8 +107,8 @@ await runBars({
       const price = close === null ? (t.closes[seq - 1] ?? 0) : Number(close) / 10 ** price_scale;
       t.closes[seq] = price;
       if (price > 0) {
-        t.emaFast = t.emaFast === 0 ? price : price * (2 / 61) + t.emaFast * (1 - 2 / 61);
-        t.emaSlow = t.emaSlow === 0 ? price : price * (2 / 241) + t.emaSlow * (1 - 2 / 241);
+        t.emaFast = t.emaFast === 0 ? price : price * (2 / 46) + t.emaFast * (1 - 2 / 46);
+        t.emaSlow = t.emaSlow === 0 ? price : price * (2 / 121) + t.emaSlow * (1 - 2 / 121);
       }
     }
 
